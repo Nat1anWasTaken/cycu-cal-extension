@@ -7,6 +7,7 @@
   "minimum_chrome_version": "116",
   "permissions": ["offscreen", "storage", "unlimitedStorage"],
   "host_permissions": ["https://huggingface.co/*", "https://*.hf.co/*", "https://*.huggingface.co/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "options_page": "src/options/options.html",
   "cross_origin_embedder_policy": { "value": "require-corp" },

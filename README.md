@@ -10,6 +10,10 @@ It also works on CAL servers hosted on other domains or the LAN (any page under 
   diagnostics, quick fixes, completion, hover, go to definition, rename, clang-format and more.
 - **Optional AI completion** from a local [Qwen2.5-Coder](https://huggingface.co/Qwen) model run with
   [wllama](https://github.com/ngxson/wllama). Off by default; the model only sees the code in the editor.
+- **Optional AI assistant** using your own OpenAI-compatible API (Chat Completions or Responses). The **AI** button at
+  the top right of the editor sends your prompt, filled in with the code, the last run's output and the question, and
+  applies the code the model sends back. You write the whole prompt in the settings; nothing is added to it. Locked
+  lines are never changed.
 - **Works with the site, not around it.** RUN, reset, drafts and locked lines behave as before, and you can switch
   back to the original editor from the toolbar.
 

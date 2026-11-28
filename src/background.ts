@@ -1,8 +1,17 @@
 // Background service worker: makes sure the offscreen document (clangd / SLM host) exists,
-// and opens the options page on request. Content scripts then connect to the offscreen
-// document directly with chrome.runtime.connect().
+// opens the options page on request, and runs AI assistant requests. Content scripts connect to
+// the offscreen document directly with chrome.runtime.connect().
 
-import type { EnsureOffscreenResponse, ToBackground } from './shared/protocol';
+import { originPattern, streamReply } from './assistant/api';
+import { renderPrompt } from './assistant/template';
+import { loadAssistantConfig } from './shared/assistant-config';
+import {
+  ASSISTANT_PORT,
+  type AssistantPortIn,
+  type AssistantPortOut,
+  type EnsureOffscreenResponse,
+  type ToBackground,
+} from './shared/protocol';
 
 const OFFSCREEN_PATH = 'src/offscreen/offscreen.html';
 
@@ -53,6 +62,47 @@ chrome.runtime.onMessage.addListener((msg: ToBackground, _sender, sendResponse) 
       return false;
   }
   return false;
+});
+
+// AI assistant: one port per request. The prompt is the user's template with its variables filled in, nothing
+// more. Port messages keep the service worker alive while the reply streams.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== ASSISTANT_PORT) return;
+  const abort = new AbortController();
+  let open = true;
+  port.onDisconnect.addListener(() => {
+    open = false;
+    abort.abort();
+  });
+  const send = (m: AssistantPortOut) => {
+    if (open) port.postMessage(m);
+  };
+  port.onMessage.addListener(async (msg: AssistantPortIn) => {
+    if (msg?.type !== 'ask') return;
+    try {
+      const config = await loadAssistantConfig();
+      const origin = originPattern(config.baseUrl);
+      if (!origin || !config.model.trim()) return send({ type: 'error', error: 'notConfigured' });
+      if (!(await chrome.permissions.contains({ origins: [origin] })))
+        return send({ type: 'error', error: 'noPermission', detail: new URL(config.baseUrl).host });
+      for await (const text of streamReply({
+        format: config.format,
+        baseUrl: config.baseUrl,
+        apiKey: config.apiKey,
+        model: config.model.trim(),
+        prompt: renderPrompt(config.prompt, msg.vars),
+        signal: abort.signal,
+      })) {
+        if (!open) return;
+        send({ type: 'delta', text });
+      }
+      send({ type: 'done' });
+    } catch (e) {
+      if (!abort.signal.aborted) send({ type: 'error', error: 'request', detail: String((e as Error)?.message ?? e) });
+    } finally {
+      if (open) port.disconnect();
+    }
+  });
 });
 
 // Test hook (scripts/e2e-runtime.mjs drives the service worker over CDP).

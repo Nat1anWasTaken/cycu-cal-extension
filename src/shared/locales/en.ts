@@ -34,6 +34,33 @@ export const en = {
   'question.copyFailed': 'Copy failed',
   'question.copyTitle': 'Copy the question as Markdown',
 
+  // AI assistant (button and panel over the editor)
+  'assistant.button': 'AI',
+  'assistant.buttonTitle': 'Ask the AI assistant about this code, using the prompt from the settings',
+  'assistant.title': 'AI assistant',
+  'assistant.stop': 'Stop',
+  'assistant.retry': 'Ask again',
+  'assistant.close': 'Close',
+  'assistant.openSettings': 'Open settings',
+  'assistant.thinking': 'Waiting for a reply…',
+  'assistant.writingCode': 'Writing code…',
+  'assistant.codeIncomplete': 'The reply ended before its code was complete, so the code was not changed.',
+  'assistant.empty': 'The reply was empty.',
+  'assistant.applied': 'Code updated. Press Ctrl/Cmd+Z to undo.',
+  'assistant.unchanged': 'The suggested code is the same as yours.',
+  'assistant.locked': 'The suggested code changes locked lines, so it was not applied.',
+  'assistant.readOnly': 'The editor is read-only, so the suggested code was not applied.',
+  'assistant.applyFailed': (error: string) => `Could not apply the code: ${error}`,
+  'assistant.notConfigured': 'Set the API URL and model of the AI assistant in the settings first.',
+  'assistant.noPermission': (origin: string) =>
+    `The extension may not connect to ${origin} yet. Allow it in the settings, next to the API URL.`,
+  'assistant.requestFailed': (detail: string) => `Request failed: ${detail}`,
+  'assistant.extensionReloaded': 'the extension was reloaded; refresh the page',
+  'assistant.disconnected': 'the connection to the extension was lost',
+  'assistant.stopped': 'Stopped.',
+  // Filled into the prompt's {{language}}.
+  'assistant.languageName': 'English',
+
   // clangd status details (offscreen document and worker)
   'clangd.detail.loadingPct': (pct: number) => `loading clangd ${pct}%`,
   'clangd.detail.loadingMB': (mb: number) => `loading clangd ${mb} MB`,
@@ -151,6 +178,34 @@ export const en = {
   'options.slmConfirm': (label: string, size: string, repo: string) =>
     `Local AI completion downloads ${label} (about ${size}) from Hugging Face (${repo}).\n\n` +
     'It is cached in this browser and runs on your CPU. Continue?',
+  'options.assistant': 'AI assistant',
+  'options.assistantButton': 'AI assistant button',
+  'options.assistantButtonDesc': 'Show a button at the top right of the editor that sends the prompt below to your AI.',
+  'options.assistantFormat': 'API format',
+  'options.assistantFormatDesc': 'Chat Completions works with almost every OpenAI-compatible server.',
+  'options.assistantFormatChat': 'Chat Completions',
+  'options.assistantFormatResponses': 'Responses',
+  'options.assistantUrl': 'API URL',
+  // {example} is replaced with a <code> sample.
+  'options.assistantUrlDesc': 'Base URL of an OpenAI-compatible API, e.g. {example}.',
+  'options.assistantKey': 'API key',
+  'options.assistantKeyDesc':
+    'Sent as a Bearer token. Stored only in this browser, not synced. Optional for local servers.',
+  'options.assistantModel': 'Model',
+  'options.assistantModelDesc': 'Type a model id, or load the list from the server.',
+  'options.assistantLoadModels': 'Load models',
+  'options.assistantModelsLoaded': (count: number) => `${count} models loaded`,
+  'options.assistantModelsFailed': (error: string) => `Could not load models: ${error}`,
+  'options.assistantBadUrl': 'Enter an http:// or https:// URL.',
+  'options.assistantNeedsAccess': (origin: string) => `The extension needs your permission to connect to ${origin}.`,
+  'options.assistantHasAccess': (origin: string) => `Allowed to connect to ${origin}.`,
+  'options.assistantGrant': 'Allow',
+  'options.assistantDenied': 'Permission was not granted.',
+  'options.assistantPrompt': 'Prompt',
+  // {variables} is replaced with the list of variable names.
+  'options.assistantPromptDesc':
+    'Sent to the model exactly as written, with these variables filled in: {variables}. To let the AI edit your code, the prompt must ask for the complete program between <new_code> and </new_code>, like the default does. Changes to locked lines are never applied.',
+  'options.assistantResetPrompt': 'Restore default prompt',
   'options.compileFlags': 'Compiler flags',
   'options.clangdFlags': 'clangd flags',
   'options.clangdFlagsDesc': "Written to clangd's compile flags, one per line.",

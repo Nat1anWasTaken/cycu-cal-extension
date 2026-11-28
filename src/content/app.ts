@@ -6,7 +6,10 @@
 
 import './content.css';
 import { createAceSync, type AceSync } from './ace-sync';
-import { createCopyQuestionButton } from './copy-question';
+import { createAssistant, type ApplyResult, type Assistant } from './assistant';
+import { createCopyQuestionButton, readQuestion } from './copy-question';
+import { diffLines, matchTrailingNewline } from '../assistant/edit';
+import { formatLockedLines, type PromptVars } from '../assistant/template';
 import {
   applyEditorSettings,
   createEditor,
@@ -15,7 +18,7 @@ import {
   monaco,
   editorThemeFor,
 } from '../editor/monaco-setup';
-import { installLockGuard, isPositionLocked, type LockGuard } from '../editor/locks';
+import { installLockGuard, isPositionLocked, touchesLock, type LockGuard } from '../editor/locks';
 import { createToolbar, type Toolbar, type ToolbarVisibility } from '../editor/toolbar';
 import { createVim, type VimController } from '../editor/vim';
 import { startLanguageFeatures, type LanguageFeatures } from '../lsp/index';
@@ -28,6 +31,7 @@ import {
   type LockRange,
   type PageToContent,
 } from '../shared/protocol';
+import { t } from '../shared/i18n';
 import { onSettingsChanged, saveSettings, type Settings } from '../shared/settings';
 import { DARK_QUERY, isDarkEditorTheme } from '../shared/theme';
 
@@ -91,6 +95,7 @@ interface Session {
   vim: VimController;
   lsp: LanguageFeatures | null;
   slm: InlineCompletion | null;
+  assistant: Assistant | null;
   setReadOnly(ro: boolean): void;
   applySettings(s: Settings): void;
   show(visible: boolean): void;
@@ -159,6 +164,7 @@ function mountSession(
     vim,
     lsp: null,
     slm: null,
+    assistant: null,
     setReadOnly(ro) {
       ed.updateOptions({ readOnly: ro });
       host.classList.toggle('cal-readonly', ro);
@@ -167,6 +173,7 @@ function mountSession(
       applyEditorSettings(ed, st);
       host.classList.toggle('cal-dark', isDarkEditorTheme(editorThemeFor(st)));
       vim.setEnabled(st.vimMode);
+      s.assistant?.setVisible(st.showAssistantButton);
     },
     show(visible) {
       host.hidden = !visible;
@@ -176,6 +183,15 @@ function mountSession(
       }
     },
   };
+  try {
+    s.assistant = createAssistant({
+      container: host,
+      collect: () => collectPromptVars(ed, model, guard),
+      apply: (code) => applyAssistantCode(ed, model, guard, state.readOnly, code),
+    });
+  } catch (err) {
+    console.error(LOG, 'AI assistant failed to start', err);
+  }
   s.setReadOnly(state.readOnly);
   s.applySettings(settings);
 
@@ -207,6 +223,62 @@ function mountSession(
     toolbar.setSlm('error', undefined, String(err));
   }
   return s;
+}
+
+// ---------------------------------------------------------------------------
+// AI assistant
+// ---------------------------------------------------------------------------
+
+function collectPromptVars(
+  ed: monaco.editor.IStandaloneCodeEditor,
+  model: monaco.editor.ITextModel,
+  guard: LockGuard,
+): PromptVars {
+  const { title, body } = readQuestion();
+  const selection = (ed.getSelections() ?? [])
+    .filter((r) => !r.isEmpty())
+    .map((r) => model.getValueInRange(r))
+    .join('\n\n');
+  const locks = guard.getLocks().map((l) => ({
+    from: l.start.row + 1,
+    // A lock ending at column 0 of a row doesn't cover that row.
+    to: l.end.column === 0 && l.end.row > l.start.row ? l.end.row : l.end.row + 1,
+  }));
+  const result = document.getElementById('theResult') ?? document.getElementById('resulting');
+  return {
+    code: model.getValue(),
+    console: result?.textContent?.replace(/\s+$/, '') ?? '',
+    question: body,
+    title,
+    selection,
+    lockedLines: formatLockedLines(locks),
+    language: t('assistant.languageName'),
+  };
+}
+
+/** Applies the reply's program as line hunks (one undo step), refusing the whole edit if a hunk touches a lock. */
+function applyAssistantCode(
+  ed: monaco.editor.IStandaloneCodeEditor,
+  model: monaco.editor.ITextModel,
+  guard: LockGuard,
+  readOnly: boolean,
+  code: string,
+): ApplyResult {
+  if (readOnly) return 'readOnly';
+  const current = model.getValue();
+  const eol = model.getEOL();
+  const next = matchTrailingNewline(current, code.replace(/\r?\n/g, eol));
+  const edits = diffLines(current, next).map((h) => ({
+    range: monaco.Range.fromPositions(model.getPositionAt(h.start), model.getPositionAt(h.end)),
+    text: h.text,
+  }));
+  if (!edits.length) return 'unchanged';
+  const locks = guard.getLocks();
+  if (edits.some((e) => touchesLock(e.range, locks))) return 'locked';
+  ed.pushUndoStop();
+  ed.executeEdits('cal-assistant', edits);
+  ed.pushUndoStop();
+  return 'applied';
 }
 
 // ---------------------------------------------------------------------------

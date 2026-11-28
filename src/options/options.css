@@ -325,7 +325,8 @@ label.row {
 
 /* Compiler flags */
 textarea,
-input[type='text'] {
+input[type='text'],
+input[type='password'] {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -337,13 +338,45 @@ input[type='text'] {
   resize: vertical;
 }
 textarea:focus,
-input[type='text']:focus {
+input[type='text']:focus,
+input[type='password']:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-input[type='text'] {
+input[type='text'],
+input[type='password'] {
   line-height: 1.4;
+}
+
+/* AI assistant */
+.input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input-row input {
+  flex: 1 1 auto;
+}
+.input-row button.ghost {
+  flex: none;
+  align-self: stretch;
+}
+.inline-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.inline-status[hidden] {
+  display: none;
+}
+.inline-status.error {
+  color: var(--danger);
+}
+#assistantPrompt {
+  font-size: 12.5px;
 }
 
 /* Choices too many or too long for a segmented control */
