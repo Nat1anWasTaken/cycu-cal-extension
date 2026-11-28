@@ -67,10 +67,20 @@ export function createCopyQuestionButton(): CopyQuestionButton | null {
 }
 
 function questionMarkdown(question: HTMLElement, button: HTMLElement): string {
-  document.dispatchEvent(new CustomEvent(MATH_TEX_EVENT)); // main-world tags formulas with their TeX
-  const body = htmlToMarkdown(question, { baseUrl: document.baseURI, skip: (n) => n === button });
-  const title = document.querySelector('.title-left')?.textContent?.replace(/\s+/g, ' ').trim();
+  const { title, body } = readQuestion(question, button);
   return title ? `# ${title}\n\n${body}` : body;
+}
+
+/** The question's title and statement (as Markdown), skipping `skip` (our own button). */
+export function readQuestion(
+  question = document.getElementById('ins') ?? document.getElementById('instruction'),
+  skip: Node | null = document.querySelector('.cal-ext-copy'),
+): { title: string; body: string } {
+  const title = document.querySelector('.title-left')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  if (!question) return { title, body: '' };
+  document.dispatchEvent(new CustomEvent(MATH_TEX_EVENT)); // main-world tags formulas with their TeX
+  const body = htmlToMarkdown(question, { baseUrl: document.baseURI, skip: (n) => n === skip });
+  return { title, body };
 }
 
 async function copyText(text: string): Promise<void> {

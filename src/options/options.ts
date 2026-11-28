@@ -1,6 +1,14 @@
-// Extension options page: feature toggles, editor look, page buttons, SLM model and clangd compile flags.
-// Every change is saved immediately; the toast in #status confirms it.
+// Extension options page: feature toggles, editor look, page buttons, SLM model, AI assistant and clangd compile
+// flags. Every change is saved immediately; the toast in #status confirms it.
 
+import { API_FORMATS, listModels, originPattern, type ApiFormat } from '../assistant/api';
+import { DEFAULT_PROMPT, PROMPT_VARIABLES } from '../assistant/template';
+import {
+  DEFAULT_ASSISTANT_CONFIG,
+  loadAssistantConfig,
+  saveAssistantConfig,
+  type AssistantConfig,
+} from '../shared/assistant-config';
 import { isBundled } from '../shared/bundle';
 import { getLocale, localeFor, setLocale, t, type LanguageSetting, type MessageKey } from '../shared/i18n';
 import { SLM_CONTEXT_SIZES, SLM_MODELS, type SlmContextTokens, type SlmModelId } from '../shared/protocol';
@@ -20,6 +28,17 @@ const showClangdBadge = $<HTMLInputElement>('showClangdBadge');
 const showSlmBadge = $<HTMLInputElement>('showSlmBadge');
 const showFormatButton = $<HTMLInputElement>('showFormatButton');
 const showCopyButton = $<HTMLInputElement>('showCopyButton');
+const showAssistantButton = $<HTMLInputElement>('showAssistantButton');
+const assistantSection = $<HTMLElement>('assistant');
+const assistantUrl = $<HTMLInputElement>('assistantUrl');
+const assistantKey = $<HTMLInputElement>('assistantKey');
+const assistantModel = $<HTMLInputElement>('assistantModel');
+const assistantPrompt = $<HTMLTextAreaElement>('assistantPrompt');
+const assistantAccess = $<HTMLDivElement>('assistantAccess');
+const assistantAccessText = $<HTMLSpanElement>('assistantAccessText');
+const assistantGrant = $<HTMLButtonElement>('assistantGrant');
+const assistantModels = $<HTMLDataListElement>('assistantModels');
+const assistantModelsStatus = $<HTMLDivElement>('assistantModelsStatus');
 const slmModel = $<HTMLDivElement>('slmModel');
 const slmContext = $<HTMLSpanElement>('slmContext');
 const compileFlags = $<HTMLTextAreaElement>('compileFlags');
@@ -68,6 +87,7 @@ function render(s: Settings): void {
   showSlmBadge.checked = s.showSlmBadge;
   showFormatButton.checked = s.showFormatButton;
   showCopyButton.checked = s.showCopyButton;
+  showAssistantButton.checked = s.showAssistantButton;
   radios.get(s.slmModel)!.checked = true;
   $<HTMLInputElement>(`slmContext-${s.slmContextTokens}`).checked = true;
   if (document.activeElement !== compileFlags) compileFlags.value = s.compileFlags.join('\n');
@@ -92,6 +112,7 @@ function read(): Partial<Settings> {
     showSlmBadge: showSlmBadge.checked,
     showFormatButton: showFormatButton.checked,
     showCopyButton: showCopyButton.checked,
+    showAssistantButton: showAssistantButton.checked,
     slmModel: selectedModel(),
     slmContextTokens: Number(
       slmContext.querySelector<HTMLInputElement>('input:checked')?.value ?? DEFAULT_SETTINGS.slmContextTokens,
@@ -120,15 +141,104 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   return e;
 }
 
+// AI assistant: its own record in chrome.storage.local (the API key isn't synced), saved apart from Settings.
+
+const assistantTextFields = [assistantUrl, assistantKey, assistantModel, assistantPrompt];
+
+function renderAssistant(c: AssistantConfig): void {
+  $<HTMLInputElement>(`assistantFormat-${c.format}`).checked = true;
+  if (document.activeElement !== assistantUrl) assistantUrl.value = c.baseUrl;
+  if (document.activeElement !== assistantKey) assistantKey.value = c.apiKey;
+  if (document.activeElement !== assistantModel) assistantModel.value = c.model;
+  if (document.activeElement !== assistantPrompt) assistantPrompt.value = c.prompt;
+}
+
+function readAssistant(): AssistantConfig {
+  const format = assistantSection.querySelector<HTMLInputElement>('input[name=assistantFormat]:checked')?.value;
+  return {
+    format: API_FORMATS.includes(format as ApiFormat) ? (format as ApiFormat) : DEFAULT_ASSISTANT_CONFIG.format,
+    baseUrl: assistantUrl.value.trim(),
+    apiKey: assistantKey.value.trim(),
+    model: assistantModel.value.trim(),
+    prompt: assistantPrompt.value,
+  };
+}
+
+async function saveAssistant(): Promise<void> {
+  try {
+    renderAssistant(await saveAssistantConfig(readAssistant()));
+    setStatus(t('options.saved'));
+  } catch (err) {
+    setStatus(t('options.saveFailed', err instanceof Error ? err.message : String(err)), true);
+  }
+  void syncAccess();
+}
+
+function inlineStatus(target: HTMLElement, text: string, error = false): void {
+  target.textContent = text;
+  target.classList.toggle('error', error);
+  target.hidden = !text;
+}
+
+/** Shows whether the API's host is granted. Requests to it come from the background, which needs the permission. */
+async function syncAccess(): Promise<boolean> {
+  const url = assistantUrl.value.trim();
+  const origin = originPattern(url);
+  assistantAccess.hidden = !url;
+  assistantGrant.hidden = true;
+  assistantAccess.classList.remove('error');
+  if (!url) return false;
+  if (!origin) {
+    assistantAccessText.textContent = t('options.assistantBadUrl');
+    assistantAccess.classList.add('error');
+    return false;
+  }
+  let granted = false;
+  try {
+    granted = await chrome.permissions.contains({ origins: [origin] });
+  } catch {
+    /* not running as an extension page */
+  }
+  const host = new URL(url).host;
+  assistantAccessText.textContent = t(granted ? 'options.assistantHasAccess' : 'options.assistantNeedsAccess', host);
+  assistantGrant.hidden = granted;
+  return granted;
+}
+
+/** Asks for the API's host; must run in a click handler (a user gesture). */
+async function requestAccess(): Promise<boolean> {
+  const origin = originPattern(assistantUrl.value);
+  if (!origin) return false;
+  try {
+    const ok = await chrome.permissions.request({ origins: [origin] });
+    if (!ok) setStatus(t('options.assistantDenied'), true);
+    return ok;
+  } catch (err) {
+    setStatus(String(err), true);
+    return false;
+  } finally {
+    void syncAccess();
+  }
+}
+
 // Settings pick the UI language, so load them before rendering any text.
 let initial = DEFAULT_SETTINGS;
+let initialAssistant = DEFAULT_ASSISTANT_CONFIG;
 let loadError: unknown;
 try {
-  initial = await loadSettings();
+  [initial, initialAssistant] = await Promise.all([loadSettings(), loadAssistantConfig()]);
 } catch (err) {
   loadError = err;
 }
 setLocale(localeFor(initial.language));
+
+// Before the static text below, which moves this element into its message.
+$('assistantVariables').replaceChildren(
+  ...PROMPT_VARIABLES.flatMap((v, i) => {
+    const code = el('code', '', `{{${v}}}`);
+    return i ? [', ', code] : [code];
+  }),
+);
 
 // Static text: data-i18n sets an element's text, data-i18n-<attr> one of its attributes. A {name} in the message is
 // replaced with the element's [data-i18n-slot=name] child, which keeps its markup.
@@ -200,6 +310,10 @@ let lastModel = initial.slmModel;
 form.addEventListener('change', (e) => {
   const target = e.target;
   if (target === compileFlags || target === fontFamily) return; // saved while typing
+  if (target instanceof HTMLElement && assistantSection.contains(target) && target !== showAssistantButton) {
+    if (target instanceof HTMLInputElement && target.name === 'assistantFormat') void saveAssistant();
+    return; // text fields are saved while typing
+  }
   if (target === slmBox && slmBox.checked && !confirmDownload(selectedModel())) slmBox.checked = false;
   if (target instanceof HTMLInputElement && target.name === 'slmModel') {
     if (slmBox.checked && !confirmDownload(selectedModel())) radios.get(lastModel)!.checked = true;
@@ -219,10 +333,50 @@ for (const field of [compileFlags, fontFamily]) {
   });
 }
 
+let assistantTimer: ReturnType<typeof setTimeout> | undefined;
+for (const field of assistantTextFields) {
+  field.addEventListener('input', () => {
+    clearTimeout(assistantTimer);
+    assistantTimer = setTimeout(saveAssistant, 600);
+  });
+}
+
+assistantGrant.addEventListener('click', () => void requestAccess());
+
+$<HTMLButtonElement>('assistantLoadModels').addEventListener('click', async () => {
+  // permissions.request needs the click's user gesture, so it comes before any other await. It resolves right away,
+  // without a prompt, when the host is already granted.
+  if (!(await requestAccess())) return;
+  inlineStatus(assistantModelsStatus, '…');
+  try {
+    const ids = await listModels(assistantUrl.value, assistantKey.value);
+    assistantModels.replaceChildren(...ids.map((id) => Object.assign(document.createElement('option'), { value: id })));
+    inlineStatus(assistantModelsStatus, t('options.assistantModelsLoaded', ids.length));
+    if (!assistantModel.value && ids.length) {
+      assistantModel.value = ids[0];
+      void saveAssistant();
+    }
+    assistantModel.focus();
+  } catch (err) {
+    inlineStatus(
+      assistantModelsStatus,
+      t('options.assistantModelsFailed', String((err as Error)?.message ?? err)),
+      true,
+    );
+  }
+});
+
+$<HTMLButtonElement>('assistantResetPrompt').addEventListener('click', () => {
+  assistantPrompt.value = DEFAULT_PROMPT;
+  void saveAssistant();
+});
+
 $<HTMLButtonElement>('resetFlags').addEventListener('click', () => {
   compileFlags.value = DEFAULT_SETTINGS.compileFlags.join('\n');
   void save();
 });
 
 render(initial);
+renderAssistant(initialAssistant);
+void syncAccess();
 if (loadError) setStatus(t('options.loadFailed', String(loadError)), true);

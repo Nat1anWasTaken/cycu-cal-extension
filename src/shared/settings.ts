@@ -44,6 +44,8 @@ export interface Settings {
   showFormatButton: boolean;
   /** Show a "Copy" button at the top right of the question that copies it as Markdown. */
   showCopyButton: boolean;
+  /** Show the AI assistant button at the top right of the editor. */
+  showAssistantButton: boolean;
   slmModel: SlmModelId;
   /** Prompt budget for local AI completion; larger fits more code but responds slower. */
   slmContextTokens: SlmContextTokens;
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showSlmBadge: true,
   showFormatButton: true,
   showCopyButton: true,
+  showAssistantButton: true,
   // An offline build defaults to the model it ships with.
   slmModel: BUNDLED_MODELS[0] ?? 'qwen2.5-coder-0.5b',
   slmContextTokens: 1536,

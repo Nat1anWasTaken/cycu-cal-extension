@@ -173,6 +173,110 @@
           </p>
         </section>
 
+        <h2 data-i18n="options.assistant"></h2>
+        <section class="card" id="assistant">
+          <label class="row">
+            <span class="text">
+              <span class="title" data-i18n="options.assistantButton"></span>
+              <span class="desc" data-i18n="options.assistantButtonDesc"></span>
+            </span>
+            <input type="checkbox" class="switch" id="showAssistantButton" />
+          </label>
+          <div class="row">
+            <span class="text">
+              <span class="title" data-i18n="options.assistantFormat"></span>
+              <span class="desc" data-i18n="options.assistantFormatDesc"></span>
+            </span>
+            <span class="segmented" role="radiogroup" data-i18n-aria-label="options.assistantFormat">
+              <input type="radio" name="assistantFormat" id="assistantFormat-chat" value="chat" /><label
+                for="assistantFormat-chat"
+                data-i18n="options.assistantFormatChat"
+              ></label>
+              <input type="radio" name="assistantFormat" id="assistantFormat-responses" value="responses" /><label
+                for="assistantFormat-responses"
+                data-i18n="options.assistantFormatResponses"
+              ></label>
+            </span>
+          </div>
+          <div class="row stacked">
+            <span class="text">
+              <span class="title" data-i18n="options.assistantUrl"></span>
+              <span class="desc" data-i18n="options.assistantUrlDesc"
+                ><code data-i18n-slot="example">https://api.openai.com/v1</code></span
+              >
+            </span>
+            <input
+              type="text"
+              id="assistantUrl"
+              spellcheck="false"
+              placeholder="https://api.openai.com/v1"
+              data-i18n-aria-label="options.assistantUrl"
+            />
+            <div class="inline-status" id="assistantAccess" hidden>
+              <span id="assistantAccessText"></span>
+              <button type="button" id="assistantGrant" class="ghost" data-i18n="options.assistantGrant"></button>
+            </div>
+          </div>
+          <div class="row stacked">
+            <span class="text">
+              <span class="title" data-i18n="options.assistantKey"></span>
+              <span class="desc" data-i18n="options.assistantKeyDesc"></span>
+            </span>
+            <input
+              type="password"
+              id="assistantKey"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="sk-…"
+              data-i18n-aria-label="options.assistantKey"
+            />
+          </div>
+          <div class="row stacked">
+            <span class="text">
+              <span class="title" data-i18n="options.assistantModel"></span>
+              <span class="desc" data-i18n="options.assistantModelDesc"></span>
+            </span>
+            <div class="input-row">
+              <input
+                type="text"
+                id="assistantModel"
+                spellcheck="false"
+                list="assistantModels"
+                placeholder="gpt-5-mini"
+                data-i18n-aria-label="options.assistantModel"
+              />
+              <button
+                type="button"
+                id="assistantLoadModels"
+                class="ghost"
+                data-i18n="options.assistantLoadModels"
+              ></button>
+            </div>
+            <datalist id="assistantModels"></datalist>
+            <div class="inline-status" id="assistantModelsStatus" hidden></div>
+          </div>
+          <div class="row stacked">
+            <span class="text">
+              <span class="title" data-i18n="options.assistantPrompt"></span>
+              <span class="desc" data-i18n="options.assistantPromptDesc"
+                ><span data-i18n-slot="variables" id="assistantVariables"></span
+              ></span>
+            </span>
+            <textarea
+              id="assistantPrompt"
+              rows="18"
+              spellcheck="false"
+              data-i18n-aria-label="options.assistantPrompt"
+            ></textarea>
+            <button
+              type="button"
+              id="assistantResetPrompt"
+              class="ghost"
+              data-i18n="options.assistantResetPrompt"
+            ></button>
+          </div>
+        </section>
+
         <h2 data-i18n="options.compileFlags"></h2>
         <section class="card">
           <div class="row stacked">

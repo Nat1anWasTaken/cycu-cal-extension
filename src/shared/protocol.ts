@@ -4,6 +4,7 @@
 //   content script     ⇄ chrome.runtime Port ⇄ offscreen document (clangd / SLM workers)
 //   content script     → chrome.runtime.sendMessage → background service worker
 
+import type { PromptVars } from '../assistant/template';
 import type { Locale } from './i18n';
 
 // ---------------------------------------------------------------------------
@@ -84,6 +85,26 @@ export interface EnsureOffscreenResponse {
 
 export const LSP_PORT = 'cal-lsp';
 export const SLM_PORT = 'cal-slm';
+
+// ---------------------------------------------------------------------------
+// Content script ⇄ background: AI assistant (one Port per request)
+// ---------------------------------------------------------------------------
+
+/**
+ * The background service worker holds the API key and makes the request (extension host permissions skip the
+ * API's CORS rules; the page's origin would not). Disconnecting the port aborts the request.
+ */
+export const ASSISTANT_PORT = 'cal-assistant';
+
+/** content → background, once per port. */
+export type AssistantPortIn = { type: 'ask'; vars: PromptVars };
+
+/** background → content. The port is closed after `done` or `error`. */
+export type AssistantPortOut =
+  { type: 'delta'; text: string } | { type: 'done' } | { type: 'error'; error: AssistantError; detail?: string };
+
+/** `notConfigured`: no URL or model set; `noPermission`: the API's host was not granted; `request`: anything else. */
+export type AssistantError = 'notConfigured' | 'noPermission' | 'request';
 
 /** First message a content script sends on an LSP port. */
 export interface LspHello {
